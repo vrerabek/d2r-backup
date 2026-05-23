@@ -1,13 +1,28 @@
-# d2r-backup
+# d2r-backup — Diablo II Resurrected Save File Backup to AWS S3
 
 100% vibe coded.
 
-Lightweight CLI tool that backs up Diablo II Resurrected save files to AWS S3. Linux only (Flatpak and native Steam).
+A lightweight CLI tool for backing up Diablo II Resurrected (D2R) save files to Amazon S3 on Linux. Supports both Flatpak Steam and native Steam installations. Built with Go.
 
-- Auto-detects Flatpak and native Steam save directories
-- Skips unchanged files (MD5/ETag comparison)
-- Refuses to run while the game is active
-- S3 versioning friendly — flat upload, history managed by the bucket
+## Features
+
+- **Auto-detects save directory** — works with Flatpak Steam and native Steam (Arch, Ubuntu, Fedora, Pop!_OS, Steam Deck)
+- **Incremental uploads** — compares MD5 checksums against S3 ETags, only uploads changed files
+- **Game-aware** — refuses to run while D2R is active to prevent corrupted saves
+- **S3 versioning friendly** — flat upload structure, version history managed by the bucket
+- **Backs up all save data** — character files (.d2s), shared stash, settings, loot filters, hotkeys
+
+## What gets backed up
+
+| File | Description |
+|------|-------------|
+| `*.d2s` | Character saves and shared stash |
+| `*.key` | Hotkey bindings |
+| `*.fltr` | Loot filter presets |
+| `Settings.json` | Video, audio, gameplay preferences |
+| `lootfilter.json` | Custom item display rules |
+
+Temporary files (`.map`, `.ma0`, `.ctlo`) are automatically skipped.
 
 ## Setup
 
@@ -29,3 +44,10 @@ Lightweight CLI tool that backs up Diablo II Resurrected save files to AWS S3. L
 cd /path/to/d2r-backup
 ./d2r-backup
 ```
+
+## Requirements
+
+- Linux (tested on Pop!_OS 24.04)
+- Go 1.24+
+- AWS S3 bucket with versioning enabled
+- Steam with Proton (Flatpak or native)
