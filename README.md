@@ -1,5 +1,7 @@
 # d2r-backup
 
+100% vibe coded.
+
 Lightweight CLI tool that backs up Diablo II Resurrected save files to AWS S3. Linux only (Flatpak and native Steam).
 
 - Auto-detects Flatpak and native Steam save directories
@@ -12,7 +14,7 @@ Lightweight CLI tool that backs up Diablo II Resurrected save files to AWS S3. L
 1. Install [Go](https://go.dev/dl/)
 2. Clone and build:
    ```bash
-   git clone git@github.com:vrerabek/d2r-backup.git
+   git clone <repo-url>
    cd d2r-backup
    go build -o d2r-backup .
    ```
@@ -26,18 +28,4 @@ Lightweight CLI tool that backs up Diablo II Resurrected save files to AWS S3. L
 ```bash
 cd /path/to/d2r-backup
 ./d2r-backup
-```
-
-### Shell alias
-
-Add this to your `~/.zshrc` or `~/.bashrc`:
-
-```bash
-alias d2backup='cd /home/vrerabek/code/d2r-backup && ./d2r-backup'
-```
-
-Then run from anywhere:
-
-```bash
-d2backup
 ```
