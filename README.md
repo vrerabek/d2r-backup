@@ -28,7 +28,7 @@ Temporary files (`.map`, `.ma0`, `.ctlo`) are skipped.
 1. Install [Go](https://go.dev/dl/)
 2. Clone and build:
    ```bash
-   git clone <repo-url>
+   git clone https://github.com/vrerabek/d2r-backup.git
    cd d2r-backup
    go build -o d2r-backup .
    ```
