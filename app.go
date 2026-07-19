@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
+	"github.com/aws/smithy-go"
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -69,6 +72,59 @@ func (a *App) SaveConfig(cfg Config) string {
 	return ""
 }
 
+// TestResult is the outcome of a connection check.
+type TestResult struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+}
+
+// TestConnection verifies that the given (as-yet-unsaved) settings can actually
+// reach the S3 bucket, so the user finds out about a wrong region/bucket/key
+// before saving instead of during a backup.
+func (a *App) TestConnection(cfg Config) TestResult {
+	if cfg.Prefix == "" {
+		cfg.Prefix = "saves"
+	}
+	if err := cfg.Validate(); err != nil {
+		return TestResult{false, err.Error()}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	client, err := newS3Client(ctx, cfg.Region, cfg.AccessKey, cfg.SecretKey)
+	if err != nil {
+		return TestResult{false, "could not create S3 client: " + err.Error()}
+	}
+	existing, err := listExistingObjects(ctx, client, cfg.Bucket, cfg.Prefix)
+	if err != nil {
+		return TestResult{false, friendlyS3Error(err)}
+	}
+	return TestResult{true, fmt.Sprintf("Connected — bucket reachable (%d backup file(s) already stored).", len(existing))}
+}
+
+// friendlyS3Error turns common AWS error codes into actionable messages.
+func friendlyS3Error(err error) string {
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "NoSuchBucket":
+			return "Bucket not found — check the S3 Bucket name."
+		case "PermanentRedirect", "AuthorizationHeaderMalformed", "BadRequest":
+			return "Wrong region for this bucket — check AWS Region. (" + apiErr.ErrorMessage() + ")"
+		case "InvalidAccessKeyId":
+			return "Invalid Access Key ID."
+		case "SignatureDoesNotMatch":
+			return "Secret Access Key is incorrect."
+		case "AccessDenied":
+			return "Access denied — this key lacks permission (needs s3:ListBucket) on the bucket."
+		default:
+			return apiErr.ErrorCode() + ": " + apiErr.ErrorMessage()
+		}
+	}
+	return err.Error()
+}
+
 // Backup runs a backup, streaming progress via "log" events.
 func (a *App) Backup() Result { return a.runOp("backup") }
 
@@ -102,7 +158,11 @@ func (a *App) runOp(mode string) Result {
 	}
 	log("Save directory: %s", saveDir)
 
-	ctx := context.Background()
+	// An overall deadline so a stalled network call can't hang the UI forever.
+	// The save set is small (a few MB), so this is a generous safety net.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
 	client, err := newS3Client(ctx, cfg.Region, cfg.AccessKey, cfg.SecretKey)
 	if err != nil {
 		log("error: creating S3 client: %v", err)
@@ -110,12 +170,18 @@ func (a *App) runOp(mode string) Result {
 	}
 
 	var res Result
+	var opErr error
 	if mode == "backup" {
 		log("Starting backup...")
-		res, _ = backup(ctx, client, cfg.Bucket, cfg.Prefix, saveDir, log)
+		res, opErr = backup(ctx, client, cfg.Bucket, cfg.Prefix, saveDir, log)
 	} else {
 		log("Starting restore...")
-		res, _ = restore(ctx, client, cfg.Bucket, cfg.Prefix, saveDir, log)
+		res, opErr = restore(ctx, client, cfg.Bucket, cfg.Prefix, saveDir, log)
+	}
+	// Surface early-exit errors (e.g. bad bucket/region) that the op returns
+	// without logging — otherwise the UI just stops with no explanation.
+	if opErr != nil {
+		log("error: %v", opErr)
 	}
 	return res
 }

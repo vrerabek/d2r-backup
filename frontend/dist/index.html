@@ -167,9 +167,11 @@
         <div class="hint">Leave blank to auto-detect the Steam/Proton save folder.</div>
       </div>
       <div class="save-row">
+        <button id="btn-test" onclick="testConnection()">Test connection</button>
         <button class="gold" id="btn-save" onclick="saveConfig()">Save settings</button>
         <span class="save-msg" id="save-msg"></span>
       </div>
+      <div class="hint">Tip: run <b>Test connection</b> first to confirm your credentials, region, and bucket are correct.</div>
     </details>
   </div>
 
@@ -220,10 +222,8 @@ function updateButtons(ready) {
   $("btn-restore").disabled = running || !ready;
 }
 
-async function saveConfig() {
-  const app = backend();
-  if (!app) return;
-  const cfg = {
+function formConfig() {
+  return {
     accessKey: $("accessKey").value.trim(),
     secretKey: $("secretKey").value.trim(),
     region: $("region").value.trim(),
@@ -231,10 +231,32 @@ async function saveConfig() {
     prefix: $("prefix").value.trim(),
     saveDir: $("saveDir").value.trim(),
   };
+}
+
+async function testConnection() {
+  const app = backend();
+  if (!app) return;
+  const msg = $("save-msg");
+  $("btn-test").disabled = true;
+  msg.textContent = "Testing connection…"; msg.className = "save-msg";
+  try {
+    const r = await app.TestConnection(formConfig());
+    msg.textContent = (r.ok ? "✓ " : "✗ ") + r.message;
+    msg.className = "save-msg " + (r.ok ? "ok" : "err");
+  } catch (e) {
+    msg.textContent = "✗ " + e; msg.className = "save-msg err";
+  } finally {
+    $("btn-test").disabled = false;
+  }
+}
+
+async function saveConfig() {
+  const app = backend();
+  if (!app) return;
   const msg = $("save-msg");
   $("btn-save").disabled = true;
   try {
-    const err = await app.SaveConfig(cfg);
+    const err = await app.SaveConfig(formConfig());
     if (err) throw new Error(err);
     msg.textContent = "✓ Saved"; msg.className = "save-msg ok";
     await refreshStatus();
@@ -242,7 +264,6 @@ async function saveConfig() {
     msg.textContent = "✗ " + e.message; msg.className = "save-msg err";
   } finally {
     $("btn-save").disabled = false;
-    setTimeout(() => { msg.textContent = ""; }, 4000);
   }
 }
 
