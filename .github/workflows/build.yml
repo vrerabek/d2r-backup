@@ -72,16 +72,19 @@ jobs:
           Categories=Game;Utility;
           Terminal=false
           EOF
-          # linuxdeploy + the GTK plugin bundle GTK/WebKit so the AppImage is
-          # self-contained and runs without system webkit installed.
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-gtk/releases/download/continuous/linuxdeploy-plugin-gtk.sh
-          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-gtk.sh
-          ./linuxdeploy-x86_64.AppImage --appimage-extract >/dev/null
-          ./squashfs-root/AppRun --appdir "$APPDIR" --plugin gtk \
-            --desktop-file "$APPDIR/d2r-backup.desktop" \
-            --icon-file "$APPDIR/d2r-backup.png" --output appimage
-          mv D2R_Save_Backup*.AppImage "${{ matrix.artifact }}"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/d2r-backup" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+          # Package with appimagetool. The app relies on the system's GTK3 +
+          # WebKitGTK 4.1 (present on modern distros), keeping the download small.
+          curl -fL --retry 5 --retry-all-errors -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ./appimagetool --appimage-extract >/dev/null
+          ARCH=x86_64 ./squashfs-root/AppRun "$APPDIR" "${{ matrix.artifact }}"
 
       # ---- Windows --------------------------------------------------------
       - name: Build (Windows)
