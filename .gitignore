@@ -1,2 +1,8 @@
 .env
 d2r-backup
+d2r-backup.exe
+
+# Wails build output & generated bindings
+build/bin/
+frontend/node_modules/
+frontend/wailsjs/

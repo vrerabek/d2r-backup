@@ -1,0 +1,17 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "d2r-backup",
+  "outputfilename": "d2r-backup",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "vrerabek"
+  },
+  "info": {
+    "productName": "D2R Save Backup",
+    "productVersion": "1.0.0",
+    "comments": "Back up and restore Diablo II: Resurrected saves to AWS S3"
+  }
+}

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D2R Save Backup</title>
+<style>
+  :root {
+    --bg: #0d0b09;
+    --panel: #17130f;
+    --panel-2: #1f1a14;
+    --border: #3a2f22;
+    --gold: #c8a24a;
+    --gold-bright: #e6c366;
+    --red: #a3311f;
+    --red-bright: #cf4326;
+    --text: #d8cdbb;
+    --muted: #8a7c68;
+    --green: #6fae5f;
+    --danger: #d9534f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 50% -200px, #241a12 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  input { user-select: text; -webkit-user-select: text; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 22px 48px; }
+  header { text-align: center; margin-bottom: 22px; }
+  h1 {
+    font-size: 28px; margin: 0;
+    color: var(--gold-bright);
+    letter-spacing: 2px;
+    text-shadow: 0 0 18px rgba(200,162,74,.35);
+    font-weight: 700;
+  }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45);
+  }
+  .card h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--gold); margin: 0 0 14px; font-weight: 600;
+  }
+
+  .status-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .status-row { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); box-shadow: 0 0 8px currentColor; color: var(--muted); }
+  .dot.ok { background: var(--green); color: var(--green); }
+  .dot.bad { background: var(--danger); color: var(--danger); }
+  .status-row .label { color: var(--muted); min-width: 130px; }
+  .status-row .val { color: var(--text); word-break: break-all; }
+  .val.err { color: var(--danger); }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; letter-spacing: .5px; }
+  .field input {
+    width: 100%; padding: 9px 11px;
+    background: #100d0a; color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    font: inherit; font-size: 14px;
+  }
+  .field input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 2px rgba(200,162,74,.15); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    border-radius: 7px; padding: 11px 20px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    transition: filter .12s, transform .05s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.2); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(180deg, var(--red-bright), var(--red)); border-color: #6e2214; color: #fff; }
+  button.gold { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: #7a611f; color: #1a1209; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .actions button { flex: 1; min-width: 150px; }
+  .save-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  .save-msg { font-size: 13px; }
+  .save-msg.ok { color: var(--green); }
+  .save-msg.err { color: var(--danger); }
+
+  #console {
+    background: #080605; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; margin-top: 4px;
+    font: 13px/1.5 "JetBrains Mono", "Consolas", monospace;
+    color: #b9cdb0; white-space: pre-wrap; word-break: break-word;
+    min-height: 120px; max-height: 300px; overflow-y: auto;
+    user-select: text; -webkit-user-select: text;
+  }
+  #console .err-line { color: var(--danger); }
+  #console .done-line { color: var(--gold-bright); }
+  #console .muted-line { color: var(--muted); }
+
+  details summary { cursor: pointer; color: var(--gold); font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; margin-bottom: 6px; }
+  details[open] summary { margin-bottom: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>D2R SAVE BACKUP</h1>
+    <div class="sub">Diablo II: Resurrected &middot; S3 sync</div>
+  </header>
+
+  <div class="card">
+    <h2>Status</h2>
+    <div class="status-grid" id="status">
+      <div class="status-row"><span class="dot" id="dot-config"></span><span class="label">Configuration</span><span class="val" id="v-config">checking…</span></div>
+      <div class="status-row"><span class="dot" id="dot-save"></span><span class="label">Save directory</span><span class="val" id="v-save">checking…</span></div>
+      <div class="status-row"><span class="dot" id="dot-game"></span><span class="label">Game status</span><span class="val" id="v-game">checking…</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Actions</h2>
+    <div class="actions">
+      <button class="gold" id="btn-backup" onclick="run('backup')">⬆ Back up to S3</button>
+      <button class="primary" id="btn-restore" onclick="run('restore')">⬇ Restore from S3</button>
+    </div>
+    <div id="console" aria-live="polite">Ready.</div>
+  </div>
+
+  <div class="card">
+    <details id="settings-details">
+      <summary>Settings</summary>
+      <div class="field">
+        <label>AWS Access Key ID</label>
+        <input id="accessKey" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>AWS Secret Access Key</label>
+        <input id="secretKey" type="password" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>AWS Region</label>
+          <input id="region" placeholder="eu-central-1" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>S3 Prefix</label>
+          <input id="prefix" placeholder="saves" spellcheck="false">
+        </div>
+      </div>
+      <div class="field">
+        <label>S3 Bucket</label>
+        <input id="bucket" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Save Directory (optional override)</label>
+        <input id="saveDir" placeholder="auto-detected" spellcheck="false">
+        <div class="hint">Leave blank to auto-detect the Steam/Proton save folder.</div>
+      </div>
+      <div class="save-row">
+        <button class="gold" id="btn-save" onclick="saveConfig()">Save settings</button>
+        <span class="save-msg" id="save-msg"></span>
+      </div>
+    </details>
+  </div>
+
+  <footer>Your saves stay on your machine and in your own S3 bucket.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let running = false;
+
+// Wails bindings (populated once the runtime is ready).
+const backend = () => window.go && window.go.main && window.go.main.App;
+
+function setDot(id, ok) { $(id).className = "dot " + (ok ? "ok" : "bad"); }
+
+async function refreshStatus() {
+  const app = backend();
+  if (!app) return;
+  try {
+    const s = await app.GetStatus();
+
+    const fill = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v || ""; };
+    fill("accessKey", s.accessKey);
+    fill("secretKey", s.secretKey);
+    fill("region", s.region);
+    fill("prefix", s.prefix);
+    fill("bucket", s.bucket);
+    fill("saveDir", s.saveDir);
+
+    if (s.configError) { setDot("dot-config", false); $("v-config").textContent = s.configError; $("v-config").className = "val err"; }
+    else { setDot("dot-config", true); $("v-config").textContent = "AWS credentials set"; $("v-config").className = "val"; }
+
+    if (s.saveDirError) { setDot("dot-save", false); $("v-save").textContent = s.saveDirError; $("v-save").className = "val err"; }
+    else { setDot("dot-save", true); $("v-save").textContent = s.resolvedDir; $("v-save").className = "val"; }
+
+    if (s.gameRunning) { setDot("dot-game", false); $("v-game").textContent = "D2R is running — close it first"; $("v-game").className = "val err"; }
+    else { setDot("dot-game", true); $("v-game").textContent = "not running"; $("v-game").className = "val"; }
+
+    updateButtons(s.ready);
+    if (s.configError && !$("settings-details").open) $("settings-details").open = true;
+  } catch (e) {
+    $("v-config").textContent = "error: " + e;
+  }
+}
+
+function updateButtons(ready) {
+  $("btn-backup").disabled = running || !ready;
+  $("btn-restore").disabled = running || !ready;
+}
+
+async function saveConfig() {
+  const app = backend();
+  if (!app) return;
+  const cfg = {
+    accessKey: $("accessKey").value.trim(),
+    secretKey: $("secretKey").value.trim(),
+    region: $("region").value.trim(),
+    bucket: $("bucket").value.trim(),
+    prefix: $("prefix").value.trim(),
+    saveDir: $("saveDir").value.trim(),
+  };
+  const msg = $("save-msg");
+  $("btn-save").disabled = true;
+  try {
+    const err = await app.SaveConfig(cfg);
+    if (err) throw new Error(err);
+    msg.textContent = "✓ Saved"; msg.className = "save-msg ok";
+    await refreshStatus();
+  } catch (e) {
+    msg.textContent = "✗ " + e.message; msg.className = "save-msg err";
+  } finally {
+    $("btn-save").disabled = false;
+    setTimeout(() => { msg.textContent = ""; }, 4000);
+  }
+}
+
+function appendLine(text) {
+  const con = $("console");
+  const line = document.createElement("div");
+  const t = String(text).trimEnd();
+  if (/error/i.test(t)) line.className = "err-line";
+  else if (/^Done:/.test(t)) line.className = "done-line";
+  else if (/^(Save directory|Starting|No files|▶)/.test(t)) line.className = "muted-line";
+  line.textContent = t;
+  con.appendChild(line);
+  con.scrollTop = con.scrollHeight;
+}
+
+async function run(mode) {
+  const app = backend();
+  if (!app || running) return;
+  running = true;
+  updateButtons(false);
+  $("console").innerHTML = "";
+  appendLine((mode === "backup" ? "▶ Backup" : "▶ Restore") + " started…");
+
+  try {
+    await (mode === "backup" ? app.Backup() : app.Restore());
+  } catch (e) {
+    appendLine("error: " + e);
+  } finally {
+    running = false;
+    await refreshStatus();
+  }
+}
+
+function init() {
+  // Live progress lines emitted by the Go backend during backup/restore.
+  if (window.runtime && window.runtime.EventsOn) {
+    window.runtime.EventsOn("log", appendLine);
+  }
+  refreshStatus();
+  setInterval(() => { if (!running) refreshStatus(); }, 5000);
+}
+
+// Wait for the Wails runtime to be injected before wiring up.
+if (backend() && window.runtime) init();
+else window.addEventListener("DOMContentLoaded", () => {
+  const t = setInterval(() => { if (backend() && window.runtime) { clearInterval(t); init(); } }, 50);
+});
+</script>
+</body>
+</html>
